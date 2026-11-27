@@ -12,10 +12,17 @@ from database import engine, Base
 from routers import auth, patients, anc, screening, referrals, transport, followups, dashboard, facilities, notifications, users, sync
 from seed_data import seed_database
 
+# Pre-initialize tables and seed data for serverless cold-starts
+try:
+    Base.metadata.create_all(bind=engine)
+    seed_database()
+except Exception as _init_err:
+    print(f"Cold-start DB initialization notice: {_init_err}")
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Create tables and seed data on startup
+    # Ensure tables and seed data on startup
     Base.metadata.create_all(bind=engine)
     seed_database()
     yield
@@ -46,7 +53,7 @@ app = FastAPI(
 # CORS configuration
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origin_regex=r"^https?://.*",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -68,6 +75,7 @@ app.include_router(sync.router, prefix="/api/sync", tags=["Synchronization"])
 
 
 @app.get("/")
+@app.get("/api")
 async def root():
     return {
         "message": "Matri-Setu API",
@@ -78,5 +86,6 @@ async def root():
 
 
 @app.get("/health")
+@app.get("/api/health")
 async def health_check():
     return {"status": "healthy", "service": "matri-setu-api"}

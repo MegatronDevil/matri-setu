@@ -7,9 +7,21 @@ from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 import os
+import shutil
 
 # Database URL - SQLite for development, PostgreSQL for production
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./matrisetu.db")
+# Check if running on Vercel serverless environment
+IS_VERCEL = bool(os.getenv("VERCEL") or os.getenv("VERCEL_ENV") or os.getenv("AWS_LAMBDA_FUNCTION_NAME"))
+
+if IS_VERCEL and not os.getenv("DATABASE_URL"):
+    db_path = "/tmp/matrisetu.db"
+    DATABASE_URL = f"sqlite:///{db_path}"
+else:
+    DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./matrisetu.db")
+
+# Railway / Heroku postgres:// fix for SQLAlchemy 2.0
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
 
 # SQLite special args
 connect_args = {}
